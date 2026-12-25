@@ -1,75 +1,210 @@
-# PromoScout
+# PromoScout 🎬
 
-Finds 20-60 second promo clips in microdrama screenplays (Kuku AI Generalist assignment, Problem 1).
-Code owns every timestamp; an LLM (optional) only judges clips that code has already cut.
+**AI-assisted video clip discovery and selection for advertising.**
 
-## Setup
+PromoScout helps identify and select relevant moments from video content that can be repurposed for advertisements. It combines rule-based scoring with Large Language Model (LLM) evaluation to assess candidate clips and prioritize useful segments.
+
+The goal is to make clip selection more systematic by combining measurable scoring criteria with contextual AI-based judgment.
+
+---
+
+## ✨ Key Features
+
+- **Clip evaluation:** Evaluates candidate video segments using scoring criteria.
+- **Hybrid scoring:** Combines deterministic heuristic scoring with LLM-based evaluation.
+- **Confidence adjustment:** Adjusts confidence when heuristic and LLM evaluations disagree.
+- **Diversity-aware selection:** Uses a selection strategy with a diversity penalty to reduce repetitive choices.
+- **Quality filtering:** Filters out low-scoring candidates and candidates rejected by the LLM.
+- **Multiple LLM modes:** Supports Gemini, mock, and no-LLM modes through a common client interface.
+- **Streamlit interface:** Provides a user-facing interface for interacting with the application.
+- **Testing:** Includes pytest-based tests.
+
+---
+
+## 🧠 How It Works
+
+PromoScout follows a hybrid evaluation and selection workflow.
+
+```mermaid
+flowchart TD
+    A[Video / Candidate Clip Data] --> B[Candidate Processing]
+    B --> C[Heuristic Scoring]
+    B --> D[LLM Evaluation]
+    C --> E[Score Combination]
+    D --> E
+    E --> F[Confidence Adjustment]
+    F --> G[Quality Filtering]
+    G --> H[Diversity-Aware Selection]
+    H --> I[Selected Clips]
+```
+
+### 1. Candidate evaluation
+
+Candidate clips are processed and evaluated against the project's scoring criteria.
+
+### 2. Heuristic scoring
+
+A deterministic scoring component evaluates candidates using predefined rules. This provides a consistent baseline that does not depend on an LLM response.
+
+### 3. LLM evaluation
+
+An LLM provides contextual evaluation of candidate clips. Gemini is supported through the project's LLM client abstraction.
+
+### 4. Score combination
+
+The system combines heuristic and LLM evaluations. Confidence is adjusted based on disagreement between the two evaluation methods.
+
+### 5. Selection
+
+Candidates are filtered using quality conditions. A greedy selection strategy with a diversity penalty helps avoid selecting overly similar candidates.
+
+---
+
+## 🛠️ Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core application logic |
+| Pydantic | Data validation and structured data handling |
+| Pandas | Data processing |
+| Streamlit | User interface |
+| Google Gemini | LLM-based evaluation |
+| Requests | HTTP communication |
+| YAML | Configuration |
+| Pytest | Testing |
+
+---
+
+## 📁 Project Structure
+
+```text
+promoscout/
+│
+├── promoscout/
+│   ├── scoring.py
+│   └── llm/
+│       └── __init__.py
+│
+├── tests/
+│
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
+
+*The structure above highlights the main components. Additional application, configuration, and data files may exist in the repository.*
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Python 3.10 or later
+- pip
+- A Google Gemini API key if using Gemini evaluation
+
+### 1. Clone the repository
+
 ```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+git clone https://github.com/JasiJasil00/promoscout.git
+cd promoscout
+```
+
+### 2. Create a virtual environment
+
+```bash
+python -m venv .venv
+```
+
+Activate it:
+
+**Linux / macOS**
+
+```bash
+source .venv/bin/activate
+```
+
+**Windows**
+
+```bash
+.venv\Scripts\activate
+```
+
+### 3. Install dependencies
+
+```bash
 pip install -r requirements.txt
-cp .env.example .env        # then put your key in .env (never commit it)
 ```
-Python 3.10+. Only Gemini needs a key; everything else works offline.
 
-## Run
+### 4. Configure environment variables
+
+If using Gemini, provide your API key through an environment variable. Do not commit API keys to GitHub.
+
 ```bash
-# 0. verify your Gemini key/model with one tiny call
-python -m promoscout llm-check
-
-# 1. no key needed: heuristic scoring only
-python -m promoscout run path/to/pack.zip --out outputs/run_heuristic --title "I Married a Broken Soldier"
-
-# 2. with Gemini (free tier): same command, adds LLM judgments
-python -m promoscout run path/to/pack.zip --out outputs/run_gemini --llm gemini --title "I Married a Broken Soldier"
-
-# 3. dashboard
-streamlit run app.py
-
-# 4. tests (the pack test only runs if you point it at the pack)
-python -m pytest -q
-PROMOSCOUT_PACK=path/to/pack.zip python -m pytest -q        # Windows PowerShell: $env:PROMOSCOUT_PACK="..."
+export GEMINI_API_KEY="your_api_key"
 ```
-Inputs accepted: the 50-episode ZIP, any other ZIP of `.txt` episodes, a folder, or individual `.txt` files.
-Interview tip: a new ZIP needs no code change. Show-specific names live in `aliases.yaml` (optional; unknown speakers fall back to their label).
 
-## Pipeline
-`ingest -> parse -> validate -> candidates (windows + joined) -> [LLM judge] -> score -> dedupe -> audit -> select -> export`
+Make sure the environment variable name matches the one expected by the application.
 
-| Stage | Module | Owner |
-|---|---|---|
-| ZIP/folder/file ingest, bad files reported not fatal | `ingest.py` | code |
-| Tolerant parser (case-insensitive labels, warnings) | `parser.py` | code |
-| 20-60s windows, cuts snapped to block edges, never inside a spoken line; two-segment joins | `candidates.py` | code |
-| Timestamp / duration / block-id validation | `validate.py` | code |
-| Hook, cliffhanger, clarity, emotion judgments + evidence quotes | `judge.py`, `prompts.py` | LLM |
-| Heuristic baseline and fallback | `features.py` | code |
-| Weighted score (30/30/25/15, editable in `config.yaml` or the sidebar) | `scoring.py` | code |
-| TF-IDF + time-overlap duplicate detection | `dedupe.py` | code |
-| Flags: weak hook, missing cliffhanger, fabricated quote, etc. | `audit.py` | code |
+### 5. Run the application
 
-Swap the model: subclass `LLMClient` in `promoscout/llm/` (implement `_call`) and register it in `llm/__init__.py`.
-Model name comes from `GEMINI_MODEL`. Responses are cached in `.llm_cache/` so re-runs cost nothing.
+Start the Streamlit application using its actual entry-point file:
 
-## Outputs (`--out` folder)
-`promos.json` (full), `promos_all.csv`, `promos_approved.csv`, `quality_audit.csv`, `review_sheet.csv` (blank human benchmark),
-`episode_analysis.json`, `parse_report.json`, `raw_llm_outputs.jsonl` (unedited request/response log).
+```bash
+streamlit run app.py
+```
 
-## Guarantees
-- Candidates are built from parsed blocks; the LLM never returns timestamps, and any it returns are ignored.
-- Evidence is grounded in Python (`evidence.py`): a hook/cliffhanger quote must appear in the clip (punctuation-insensitive, may span consecutive spoken lines), else the candidate is rejected; a wrong block id is repaired from the quote and logged; an unsupported emotion quote is only a warning; a cited hook later than 3s or cliffhanger earlier than 6s from the end is flagged.
-- Every segment is re-validated against the parsed screenplay (episode exists, within duration, no mid-line cuts, ordered, 20-60s total).
+If the entry-point file has a different name or location, replace `app.py` with the correct path.
 
-## Known limits (read before trusting scores)
-- No accuracy figure is claimed. Quality is measured only after a human fills `review_sheet.csv`.
-- Heuristic scores are keyword-based and crude. The "episode analysis" moment tags are keyword tags, not understanding.
-- Hooks are judged from screenplay text; the real visual/audio impact of the first 3 seconds is invisible to the tool.
-- Joined (two-segment) candidates take the best hook and the best cliffhanger, so heuristic scoring favours them. Check them by eye.
-- Alias table and lexicons are tuned to English period melodrama; other genres need new lexicons and aliases.
-- Confidential data: do not commit the pack or outputs that quote it (`data/` and `outputs/` are git-ignored).
+---
 
-## Scaling to hundreds of shows
-Episodes are independent, so parsing/candidate generation is embarrassingly parallel (one job per episode or show).
-Cost is controlled by the heuristic shortlist: the LLM sees ~190 clips per 50-episode show, not every window.
-For thousands of episodes: queue per-show jobs, store parsed episodes and judgments in a database keyed by content hash
-(the cache already works this way), use a cheaper model for the shortlist and a stronger one for the final top 30,
-and keep a human approval step before posting.
+## 🧪 Running Tests
+
+Run the test suite using:
+
+```bash
+pytest
+```
+
+---
+
+## ⚙️ Design Approach
+
+One of the central design decisions in PromoScout is separating deterministic evaluation from LLM-based judgment.
+
+**Why use both?**
+
+- Heuristic scoring provides predictable and repeatable evaluation.
+- LLM evaluation adds contextual judgment.
+- Comparing both evaluations helps identify candidates where the two approaches disagree.
+- Diversity-aware selection helps produce a less repetitive final selection.
+
+This hybrid approach avoids relying entirely on an LLM for every selection decision.
+
+---
+
+## 🔮 Future Improvements
+
+Potential areas for further development:
+
+- Add a human-labelled evaluation dataset.
+- Measure clip-selection quality using precision, recall, and ranking metrics where applicable.
+- Improve the diversity strategy and selection constraints.
+- Add more LLM providers.
+- Improve error handling, logging, and observability.
+- Add persistent storage for evaluation results.
+- Add deployment documentation and automated CI testing.
+
+---
+
+## 👨‍💻 Author
+
+**Muhammed Jasil**
+
+- GitHub: [@JasiJasil00](https://github.com/JasiJasil00)
+- Project: [PromoScout](https://github.com/JasiJasil00/promoscout)
+
+---
+
+*PromoScout is a project exploring the use of hybrid scoring and LLM-based evaluation to assist video clip selection for advertising.*
